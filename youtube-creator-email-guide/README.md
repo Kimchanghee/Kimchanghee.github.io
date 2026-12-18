@@ -2,9 +2,11 @@
 
 > *Note: Facts and prices in this guide were checked on December 18, 2026 and may change.*
 
+**Disclosure:** Some links in this guide are affiliate links, meaning we may earn a commission at no extra cost to you.
+
 If you have ever pitched twenty YouTube creators in an afternoon, you know the routine: open a channel, click "View email address", sign in to Google, solve a CAPTCHA, copy the email — and repeat. YouTube's own system makes the public business email deliberately a little slow to reach.
 
-This guide compares the manual method with a tool built for it, [DataAtScale](https://dataatscale.com), and explains what the tool actually charges.
+This guide compares the manual method with a tool built for it, [DataAtScale](https://dataatscale.com/?ref=changhee), and explains what the tool actually charges.
 
 ## 1. The manual method: fine for one channel, slow for forty
 
@@ -55,6 +57,8 @@ Basic outreach hygiene (and DataAtScale's own program rules) say: no unsolicited
 
 ## Bottom line
 
-Doing this by hand works for a few channels. If outreach is a regular job, a per-result tool removes the CAPTCHA grind and lets you pay only for results you get. You can try it with $5 in free credits (no card needed) at https://dataatscale.com.
+Doing this by hand works for a few channels. If outreach is a regular job, a per-result tool removes the CAPTCHA grind and lets you pay only for results you get. You can try it with $5 in free credits (no card needed) at [https://dataatscale.com](https://dataatscale.com/?ref=changhee).
 
-*Prices and features checked December 18, 2026 from dataatscale.com/pricing and dataatscale.com/affiliates.*
+*Prices and features checked December 18, 2026 from [dataatscale.com/pricing](https://dataatscale.com/pricing?ref=changhee) and dataatscale.com/affiliates.*
+
+*Some links in this guide are affiliate links; we may earn a commission at no extra cost to you.*
