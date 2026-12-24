@@ -428,7 +428,7 @@ footer{margin-top:40px;color:var(--muted);font-size:12.5px;border-top:1px solid 
     }
     var storyBill = $("c-alt-bill").value;
     var opusCost = annualCost(opus, opusBill.value);
-    var storyCost = annualCost(story, storyBill.value);
+    var storyCost = annualCost(story, storyBill);
     var codeOn = $("c-code").checked;
     var discount = 0;
     if (codeOn && storyCost > 0) {
