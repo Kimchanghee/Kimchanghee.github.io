@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A comparison table that responds to its container, not the screen: @container and :has() | Changhee Kim</title>
+<meta name="description" content="Tutorial: build a pricing comparison table that reflows from columns to stacked cards with CSS @container queries, and handle the selected plan and differences-only filter with :has(). Includes a live interactive demo and the full CSS.">
+<link rel="canonical" href="https://kimchanghee.github.io/writing/css-container-queries-has-comparison-table.html">
+<meta property="og:title" content="A comparison table that responds to its container, not the screen">
+<meta property="og:description" content="CSS container queries plus :has() for a responsive pricing table. Live demo, full code, and the caveats.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://kimchanghee.github.io/writing/css-container-queries-has-comparison-table.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "A comparison table that responds to its container, not the screen",
+  "description": "Build a pricing comparison table that reflows from columns to stacked cards with CSS @container queries, and handle the selected plan and differences-only filter with :has(). Includes a live interactive demo and the full CSS.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "publisher": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "mainEntityOfPage": {"@type": "WebPage", "@id": "https://kimchanghee.github.io/writing/css-container-queries-has-comparison-table.html"},
+  "about": [{"@type": "Thing", "name": "CSS container queries"}, {"@type": "Thing", "name": "CSS :has()"}]
+}
+</script>
+<style>
+:root{--bg:#f7f9fc;--card:#ffffff;--ink:#111827;--muted:#5b6785;--line:#dde4f2;--accent:#1f5fd1;--accent2:#0a7f5a;--code:#f1f4fa}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--card:#121a2f;--ink:#eef2ff;--muted:#a7b3d1;--line:#26324f;--accent:#6ea8fe;--accent2:#7cf0c0;--code:#0d1427}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 72px}
+.crumb{font-size:13px;color:var(--muted);margin:0 0 16px}
+.crumb a{text-decoration:none}
+.kicker{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0}
+h1{font-size:clamp(30px,4.8vw,44px);line-height:1.14;letter-spacing:-.02em;margin:8px 0 12px}
+.byline{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 22px}
+h2{font-size:clamp(22px,3vw,28px);margin:42px 0 12px;letter-spacing:-.01em;line-height:1.3}
+h3{font-size:19px;margin:26px 0 8px}
+p{margin:0 0 15px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13.5px/1.62 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:14px 0 20px}
+pre code{background:none;border:0;padding:0;font:inherit}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:10px;background:var(--card);padding:10px 14px;font-size:14.5px;margin:16px 0 20px}
+
+/* ---------- live demo ---------- */
+.demo-shell{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 16px;margin:18px 0 22px}
+.demo-controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;font-size:14px;margin-bottom:12px}
+.demo-controls .ctl{display:flex;align-items:center;gap:8px}
+.demo-controls input[type=range]{width:190px;accent-color:var(--accent2)}
+.demo-controls fieldset{border:0;padding:0;margin:0;display:flex;gap:10px;align-items:center}
+.demo-controls legend{padding:0;float:left;font-weight:700;margin-right:4px}
+.demo-controls label{white-space:nowrap}
+.demo-outer{--demo-bg:#ffffff;--demo-ink:#111827;--demo-muted:#5b6785;--demo-line:#dde4f2;--demo-accent:#1f5fd1;--demo-soft:#eef4ff;--demo-pick:#e8f8f1;--demo-pick-line:#0a7f5a}
+@media (prefers-color-scheme: dark){.demo-outer{--demo-bg:#0d1427;--demo-ink:#eef2ff;--demo-muted:#a7b3d1;--demo-line:#26324f;--demo-accent:#6ea8fe;--demo-soft:#16213f;--demo-pick:#123529;--demo-pick-line:#7cf0c0}}
+.demo-stage{overflow-x:auto;padding-bottom:4px}
+.demo-box{width:760px;max-width:100%;container-type:inline-size;container-name:demo;background:var(--demo-bg);color:var(--demo-ink);border:1px dashed var(--line);border-radius:10px;padding:12px}
+.demo-box h4{margin:0 0 8px;font-size:clamp(15px,2.6cqi,21px);line-height:1.25}
+.demo-box .demo-sub{font-size:12.5px;color:var(--demo-muted);margin:0 0 8px}
+.demo-box .layout-flag{font-size:11.5px;color:var(--demo-muted);margin:0 0 8px}
+.demo-box .layout-flag .when-narrow{display:none}
+@container demo (max-width: 619px){
+  .demo-box .layout-flag .when-wide{display:none}
+  .demo-box .layout-flag .when-narrow{display:inline}
+  .cmp thead{display:none}
+  .cmp,.cmp tbody,.cmp tr,.cmp th,.cmp td{display:block;width:100%}
+  .cmp tr{border:1px solid var(--demo-line);border-radius:10px;margin:0 0 8px;padding:6px 10px}
+  .cmp th.row-label{border:0;padding:4px 0 6px;font-size:14.5px;background:none;color:var(--demo-ink)}
+  .cmp td{border:0;padding:3px 0;display:grid;grid-template-columns:6.5rem 1fr;gap:8px;font-size:13.5px}
+  .cmp td::before{content:attr(data-label);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--demo-muted);font-weight:700;padding-top:2px}
+  .demo-outer:has(#plan-starter:checked) .cmp td.col-starter,
+  .demo-outer:has(#plan-pro:checked) .cmp td.col-pro,
+  .demo-outer:has(#plan-business:checked) .cmp td.col-business{background:var(--demo-pick);border-radius:7px;box-shadow:inset 3px 0 0 var(--demo-pick-line);padding-left:8px}
+}
+.cmp{border-collapse:collapse;width:100%;font-size:13.5px}
+.cmp th,.cmp td{border-bottom:1px solid var(--demo-line);padding:7px 9px;text-align:left;vertical-align:top}
+.cmp thead th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--demo-muted);background:var(--demo-soft)}
+.cmp tbody tr:last-child td,.cmp tbody tr:last-child th{border-bottom:0}
+.demo-outer:has(#plan-starter:checked) .cmp .col-starter,
+.demo-outer:has(#plan-pro:checked) .cmp .col-pro,
+.demo-outer:has(#plan-business:checked) .cmp .col-business{background:var(--demo-pick)}
+.demo-outer:has(#plan-starter:checked) .cmp thead .col-starter::after{content:" ← selected";color:var(--demo-pick-line)}
+.demo-outer:has(#plan-pro:checked) .cmp thead .col-pro::after{content:" ← selected";color:var(--demo-pick-line)}
+.demo-outer:has(#plan-business:checked) .cmp thead .col-business::after{content:" ← selected";color:var(--demo-pick-line)}
+.demo-outer:has(#diff-only:checked) .cmp tr.same{display:none}
+.demo-outer .diffmsg{display:none;font-size:12.5px;color:var(--demo-muted);margin:8px 0 0}
+.demo-outer:has(#diff-only:checked) .diffmsg{display:block}
+.next{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px;margin:30px 0 0;font-size:14.5px}
+footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="crumb"><a href="./">Writing samples</a> › CSS container queries and :has()</p>
+
+  <header>
+    <p class="kicker">Sample 02 · Modern CSS · @container · :has() · Live demo</p>
+    <h1>A comparison table that responds to its container, not the screen</h1>
+    <p class="byline">Changhee Kim · 2026-12-25 · 7 min read</p>
+    <p class="lede">A pricing table has to work in a 360px sidebar and in a 900px article column. Media queries only know how wide the window is. Container queries know how wide the table's parent is. Here is a four-column comparison table that turns into stacked cards at the right moment, with no JavaScript for the layout or the state.</p>
+  </header>
+
+  <h2>Why not a media query?</h2>
+  <p>The usual breakpoint is a guess about the viewport. It breaks as soon as the same component appears in two places: full width on a landing page and inside a narrow docs sidebar. At a 900px viewport the page-level media query says "wide", but the table inside the sidebar is only 380px wide and overflows.</p>
+  <p>A container query asks a different question: how much room did my parent give me? The component answers for itself, wherever it is placed.</p>
+
+  <h2>The live demo</h2>
+  <p>Drag the width slider. Below 620px of container width the table switches to stacked cards through <code>@container</code>. The plan radio and the "differences only" checkbox are handled entirely by <code>:has()</code>.</p>
+
+  <div class="demo-shell">
+    <div class="demo-controls">
+      <label class="ctl">Container width
+        <input type="range" id="width" min="300" max="900" step="10" value="760" aria-label="Demo container width">
+        <output id="width-out" for="width">760px</output>
+      </label>
+      <fieldset>
+        <legend>Show plan:</legend>
+        <label><input type="radio" name="plan" id="plan-starter" value="starter"> Starter</label>
+        <label><input type="radio" name="plan" id="plan-pro" value="pro" checked> Pro</label>
+        <label><input type="radio" name="plan" id="plan-business" value="business"> Business</label>
+      </fieldset>
+      <label class="ctl"><input type="checkbox" id="diff-only"> Differences only</label>
+    </div>
+
+    <div class="demo-stage">
+      <div class="demo-outer" id="demo-outer">
+        <div class="demo-box" id="demo-box">
+          <h4>Sample video-clipping plans</h4>
+          <p class="demo-sub">Demo data, not a real product. Resize the container above.</p>
+          <p class="layout-flag"><span class="when-wide">Layout: table (container is wider than 620px)</span><span class="when-narrow">Layout: stacked cards (@container max-width: 619px is active)</span></p>
+          <table class="cmp">
+            <thead>
+              <tr>
+                <th scope="col">Feature</th>
+                <th scope="col" class="col-starter">Starter</th>
+                <th scope="col" class="col-pro">Pro</th>
+                <th scope="col" class="col-business">Business</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="diff">
+                <th scope="row" class="row-label">Price</th>
+                <td class="col-starter" data-label="Starter">$9/mo</td>
+                <td class="col-pro" data-label="Pro">$19/mo</td>
+                <td class="col-business" data-label="Business">$49/mo</td>
+              </tr>
+              <tr class="diff">
+                <th scope="row" class="row-label">Video hours per month</th>
+                <td class="col-starter" data-label="Starter">3 hours</td>
+                <td class="col-pro" data-label="Pro">10 hours</td>
+                <td class="col-business" data-label="Business">30 hours</td>
+              </tr>
+              <tr class="diff">
+                <th scope="row" class="row-label">Videos per month</th>
+                <td class="col-starter" data-label="Starter">10</td>
+                <td class="col-pro" data-label="Pro">30</td>
+                <td class="col-business" data-label="Business">60</td>
+              </tr>
+              <tr class="diff">
+                <th scope="row" class="row-label">Max resolution</th>
+                <td class="col-starter" data-label="Starter">1080p</td>
+                <td class="col-pro" data-label="Pro">2K</td>
+                <td class="col-business" data-label="Business">4K 60fps</td>
+              </tr>
+              <tr class="same">
+                <th scope="row" class="row-label">Captions</th>
+                <td class="col-starter" data-label="Starter">Yes</td>
+                <td class="col-pro" data-label="Pro">Yes</td>
+                <td class="col-business" data-label="Business">Yes</td>
+              </tr>
+              <tr class="same">
+                <th scope="row" class="row-label">API access</th>
+                <td class="col-starter" data-label="Starter">Yes</td>
+                <td class="col-pro" data-label="Pro">Yes</td>
+                <td class="col-business" data-label="Business">Yes</td>
+              </tr>
+              <tr class="same">
+                <th scope="row" class="row-label">Watermark-free export</th>
+                <td class="col-starter" data-label="Starter">Yes</td>
+                <td class="col-pro" data-label="Pro">Yes</td>
+                <td class="col-business" data-label="Business">Yes</td>
+              </tr>
+              <tr class="diff">
+                <th scope="row" class="row-label">Team seats</th>
+                <td class="col-starter" data-label="Starter">1</td>
+                <td class="col-pro" data-label="Pro">1</td>
+                <td class="col-business" data-label="Business">5</td>
+              </tr>
+              <tr class="diff">
+                <th scope="row" class="row-label">Priority rendering</th>
+                <td class="col-starter" data-label="Starter">No</td>
+                <td class="col-pro" data-label="Pro">No</td>
+                <td class="col-business" data-label="Business">Yes</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="diffmsg">Rows where all three plans are identical are hidden by the <code>:has(#diff-only:checked)</code> rule.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="demo-note" style="font-size:13px;color:var(--muted)">The width slider is the only JavaScript in this demo. It sets the width of the wrapper; everything else is CSS.</p>
+
+  <h2>Step 1: make the wrapper a container</h2>
+  <p>Container queries need a parent that declares itself as a query container. Give it a name so the rule reads well, and set <code>container-type: inline-size</code>. Inline-size containment makes the component respond to width without needing a fixed height.</p>
+<pre><code>.pricing-box {
+  container-type: inline-size;
+  container-name: pricing;
+}</code></pre>
+  <p>Inside a container query you can also use container units. <code>cqi</code> is 1% of the container's inline size. The demo heading uses <code>font-size: clamp(15px, 2.6cqi, 21px)</code>, so it scales with the box, not the viewport.</p>
+
+  <h2>Step 2: switch the layout inside <code>@container</code></h2>
+  <p>The wide layout is a normal table. The narrow layout hides the header row, makes each table row a block card, and puts the column name back in front of every cell with <code>::before</code> and <code>data-label</code>. That label is the piece most "responsive tables" forget.</p>
+<pre><code>@container pricing (max-width: 619px) {
+  .cmp thead { display: none; }
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: 100%; }
+
+  .cmp tr { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 8px; padding: 6px 10px; }
+  .cmp th.row-label { border: 0; padding: 4px 0 6px; background: none; }
+
+  .cmp td {
+    border: 0;
+    padding: 3px 0;
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 8px;
+  }
+  .cmp td::before {
+    content: attr(data-label);
+    font-size: 11px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 700;
+  }
+}</code></pre>
+  <p>The markup keeps the table semantics, and every value cell carries its column name:</p>
+<pre><code>&lt;tr&gt;
+  &lt;th scope="row"&gt;Price&lt;/th&gt;
+  &lt;td class="col-starter" data-label="Starter"&gt;$9/mo&lt;/td&gt;
+  &lt;td class="col-pro" data-label="Pro"&gt;$19/mo&lt;/td&gt;
+  &lt;td class="col-business" data-label="Business"&gt;$49/mo&lt;/td&gt;
+&lt;/tr&gt;</code></pre>
+
+  <h2>Step 3: let <code>:has()</code> own the state</h2>
+  <p>The page has three radio inputs for the selected plan and one checkbox for the differences-only filter. No class toggling, no <code>addEventListener</code>. A parent selector reads the control's checked state:</p>
+<pre><code>/* highlight the selected plan column */
+.pricing-page:has(#plan-starter:checked) .cmp .col-starter,
+.pricing-page:has(#plan-pro:checked)      .cmp .col-pro,
+.pricing-page:has(#plan-business:checked) .cmp .col-business {
+  background: var(--pick);
+}
+
+/* add a marker to the matching header cell */
+.pricing-page:has(#plan-pro:checked) .cmp thead .col-pro::after {
+  content: " ← selected";
+  color: var(--pick-line);
+}
+
+/* hide rows that are identical across every plan */
+.pricing-page:has(#diff-only:checked) .cmp tr.same { display: none; }
+
+/* and show a note only while the filter is on */
+.pricing-page .diffmsg { display: none; }
+.pricing-page:has(#diff-only:checked) .diffmsg { display: block; }</code></pre>
+  <p>One thing to keep straight: the container query and the state query are separate. <code>@container</code> decides the layout from the parent's width. <code>:has()</code> decides color, visibility and the selected marker from the DOM state. Keep them on separate selectors so a design change in one does not silently change the other.</p>
+
+  <h2>Copy-paste starter</h2>
+  <p>Here is the whole pattern in one file, without the demo controls:</p>
+<pre><code>&lt;div class="pricing-page"&gt;
+  &lt;fieldset&gt;
+    &lt;label&gt;&lt;input type="radio" name="plan" id="plan-starter"&gt; Starter&lt;/label&gt;
+    &lt;label&gt;&lt;input type="radio" name="plan" id="plan-pro" checked&gt; Pro&lt;/label&gt;
+    &lt;label&gt;&lt;input type="radio" name="plan" id="plan-business"&gt; Business&lt;/label&gt;
+  &lt;/fieldset&gt;
+  &lt;label&gt;&lt;input type="checkbox" id="diff-only"&gt; Differences only&lt;/label&gt;
+
+  &lt;div class="pricing-box"&gt;
+    &lt;table class="cmp"&gt;
+      &lt;thead&gt;
+        &lt;tr&gt;&lt;th&gt;Feature&lt;/th&gt;&lt;th class="col-starter"&gt;Starter&lt;/th&gt;
+            &lt;th class="col-pro"&gt;Pro&lt;/th&gt;&lt;th class="col-business"&gt;Business&lt;/th&gt;&lt;/tr&gt;
+      &lt;/thead&gt;
+      &lt;tbody&gt;
+        &lt;tr class="diff"&gt;
+          &lt;th scope="row"&gt;Price&lt;/th&gt;
+          &lt;td class="col-starter" data-label="Starter"&gt;$9/mo&lt;/td&gt;
+          &lt;td class="col-pro" data-label="Pro"&gt;$19/mo&lt;/td&gt;
+          &lt;td class="col-business" data-label="Business"&gt;$49/mo&lt;/td&gt;
+        &lt;/tr&gt;
+        &lt;tr class="same"&gt;
+          &lt;th scope="row"&gt;Captions&lt;/th&gt;
+          &lt;td class="col-starter" data-label="Starter"&gt;Yes&lt;/td&gt;
+          &lt;td class="col-pro" data-label="Pro"&gt;Yes&lt;/td&gt;
+          &lt;td class="col-business" data-label="Business"&gt;Yes&lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+    &lt;p class="diffmsg"&gt;Identical rows are hidden.&lt;/p&gt;
+  &lt;/div&gt;
+&lt;/div&gt;</code></pre>
+<pre><code>.pricing-box { container-type: inline-size; container-name: pricing; }
+.pricing-page:has(#diff-only:checked) .cmp tr.same { display: none; }
+.pricing-page .diffmsg { display: none; }
+.pricing-page:has(#diff-only:checked) .diffmsg { display: block; }
+
+@container pricing (max-width: 619px) {
+  .cmp thead { display: none; }
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td { display: block; width: 100%; }
+  .cmp td { display: grid; grid-template-columns: 6.5rem 1fr; gap: 8px; border: 0; }
+  .cmp td::before { content: attr(data-label); font-weight: 700; color: var(--muted); }
+}</code></pre>
+
+  <h2>Browser support and caveats</h2>
+  <ul>
+    <li><b>Support.</b> Container size queries and <code>:has()</code> are in current Chrome, Edge, Firefox and Safari (both reached Baseline in 2023: container queries in February, <code>:has()</code> in December). If you must support an old browser, the wide table is the fallback: it still renders, it just scrolls horizontally.</li>
+    <li><b>You cannot query the container itself.</b> A container query styles the container's children, not the container. Put the query rules on elements inside <code>.pricing-box</code>.</li>
+    <li><b>Accessibility.</b> Setting <code>display: block</code> on table elements can drop table semantics in some screen readers. If screen-reader tables matter for your case, keep the table display and let cells wrap, or add explicit ARIA roles after testing with a real screen reader.</li>
+    <li><b><code>:has()</code> cost.</b> It is a relational selector and browsers handle it well in normal pages. Avoid combining it with <code>*</code> or very deep descendant chains in large lists; scope it to the component wrapper, as above.</li>
+  </ul>
+
+  <div class="next">
+    <b>Next sample:</b> <a href="three-automation-stacks.html">Three automation stacks: browser, CLI and scheduler</a> ·
+    <a href="llm-agent-tracing-benchmark.html">LLM agent tracing benchmark</a> ·
+    <a href="./">All writing samples</a>
+  </div>
+
+  <footer>
+    <p>Written by Changhee Kim · 2026-12-25 · <a href="./">Writing samples</a></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var range = document.getElementById("width");
+  var out = document.getElementById("width-out");
+  var box = document.getElementById("demo-box");
+  function apply() {
+    var value = Number(range.value);
+    box.style.width = value + "px";
+    out.textContent = value + "px";
+  }
+  range.addEventListener("input", apply);
+  apply();
+})();
+</script>
+</body>
+</html>

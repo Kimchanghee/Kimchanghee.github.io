@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What 30 traces showed when I cut an LLM agent's tool payload by 73% | Changhee Kim</title>
+<meta name="description" content="A 30-run benchmark of a product-shorts LLM agent in two harness versions. Manual gen_ai spans in Sentry show input tokens down 35.1%, tool result size down 73.2%, p95 latency down 20.7% and cost per run down 28.5%.">
+<link rel="canonical" href="https://kimchanghee.github.io/writing/llm-agent-tracing-benchmark.html">
+<meta property="og:title" content="What 30 traces showed when I cut an LLM agent's tool payload by 73%">
+<meta property="og:description" content="30 runs, two harness versions, one model. The traces show where the tokens went: a 3.4 KB listing re-sent on every turn.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://kimchanghee.github.io/writing/llm-agent-tracing-benchmark.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "What 30 traces showed when I cut an LLM agent's tool payload by 73%",
+  "description": "A 30-run benchmark of a product-shorts LLM agent in two harness versions. Manual gen_ai spans in Sentry show input tokens down 35.1%, tool result size down 73.2%, p95 latency down 20.7% and cost per run down 28.5%.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "publisher": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "mainEntityOfPage": {"@type": "WebPage", "@id": "https://kimchanghee.github.io/writing/llm-agent-tracing-benchmark.html"},
+  "about": [{"@type": "Thing", "name": "LLM agent tracing"}, {"@type": "Thing", "name": "Sentry Agent Tracing"}, {"@type": "Thing", "name": "OpenTelemetry gen_ai"}]
+}
+</script>
+<style>
+:root{--bg:#f7f9fc;--card:#ffffff;--ink:#111827;--muted:#5b6785;--line:#dde4f2;--accent:#1f5fd1;--accent2:#0a7f5a;--code:#f1f4fa;--warn:#8a5a00;--warnbg:#fff7e0}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--card:#121a2f;--ink:#eef2ff;--muted:#a7b3d1;--line:#26324f;--accent:#6ea8fe;--accent2:#7cf0c0;--code:#0d1427;--warn:#ffd166;--warnbg:rgba(255,209,102,.08)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 72px}
+.crumb{font-size:13px;color:var(--muted);margin:0 0 16px}
+.crumb a{text-decoration:none}
+.kicker{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0}
+h1{font-size:clamp(30px,4.8vw,44px);line-height:1.14;letter-spacing:-.02em;margin:8px 0 12px}
+.byline{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:20px 0 26px}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.15;color:var(--accent2);letter-spacing:-.01em}
+.stat span{font-size:12.5px;color:var(--muted)}
+h2{font-size:clamp(22px,3vw,28px);margin:42px 0 12px;letter-spacing:-.01em;line-height:1.3}
+h3{font-size:19px;margin:26px 0 8px}
+p{margin:0 0 15px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:10px;background:var(--card);padding:10px 14px;font-size:14.5px;margin:16px 0 20px}
+.note b{color:var(--accent2)}
+code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13.5px/1.62 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:14px 0 20px}
+pre code{background:none;border:0;padding:0;font:inherit}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:16px 0 8px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--code);color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.src{font-size:12.5px;color:var(--muted);margin:4px 0 18px}
+.tree{white-space:pre;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+.next{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px;margin:30px 0 0;font-size:14.5px}
+.next a{display:inline-block;margin:4px 12px 4px 0}
+footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="crumb"><a href="./">Writing samples</a> › LLM agent tracing</p>
+
+  <header>
+    <p class="kicker">Sample 01 · LLM agent tracing · Python · 30-run benchmark</p>
+    <h1>What 30 traces showed when I cut an LLM agent's tool payload by 73%</h1>
+    <p class="byline">Changhee Kim · 2026-12-25 · 9 min read</p>
+    <p class="lede">I ran the same product-shorts agent 30 times in two harness versions. Same model, same prompt, same tools. The traces showed that most of the cost sat in one place: a 3.4 KB product listing that was re-sent to the model on every turn.</p>
+  </header>
+
+  <div class="stats" aria-label="Headline results">
+    <div class="stat"><b>-35.1%</b><span>input tokens per run (median, 9,835 to 6,385)</span></div>
+    <div class="stat"><b>-73.2%</b><span>tool result characters per run (4,224 to 1,134)</span></div>
+    <div class="stat"><b>-20.7%</b><span>p95 latency (25,966.0 to 20,593.4 ms)</span></div>
+    <div class="stat"><b>-28.5%</b><span>cost per run ($0.017204 to $0.012299)</span></div>
+  </div>
+
+  <p class="note"><b>Where the numbers come from.</b> Every figure in this article is computed from the 30 records in <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/runs-final.jsonl"><code>results/runs-final.jsonl</code></a> and the median table in <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/summary-final.md"><code>results/summary-final.md</code></a>, both from the 2026-12-18 run. Nothing is estimated. The only derived numbers are the per-brief medians below, which I recomputed from the same JSONL file.</p>
+
+  <h2>1. The agent</h2>
+  <p>ShortsPacker writes scripts for 15 to 22 second vertical product videos: a hook, two or three body beats, a CTA and one on-screen caption line. It reads a product listing, reads a few buyer reviews in search of one objection worth answering, asks for beat timings, writes the script, then checks its own draft against the claims the listing is not allowed to make.</p>
+  <p>The stack is Python 3.12, a hand-written tool loop and no agent framework. The model sits behind an OpenAI-compatible endpoint. There are four local, deterministic tools:</p>
+  <ul>
+    <li><code>fetch_product</code>: returns the listing row, or a projection of it.</li>
+    <li><code>get_review_sample</code>: returns four buyer reviews, or their rating and text only.</li>
+    <li><code>timing_plan</code>: turns a duration in seconds into hook, body and CTA beat boundaries, and a word budget.</li>
+    <li><code>check_claims</code>: scans a draft for banned claims and a required disclosure.</li>
+  </ul>
+  <p>One run is one trace and one conversation:</p>
+  <div class="tree">invoke_agent ShortsPacker            gen_ai.invoke_agent
+├── chat gemini-3.5-flash           gen_ai.chat          input/output tokens, finish reason
+├── execute_tool fetch_product      gen_ai.execute_tool  arguments, result, status
+├── chat gemini-3.5-flash
+├── execute_tool get_review_sample
+├── execute_tool timing_plan
+├── chat gemini-3.5-flash
+└── ...</div>
+
+  <h2>2. Two harness versions, one model</h2>
+  <p>I shipped the harness twice. The prompt, the model, the tools and the tasks are identical. The only difference is what the harness does around each tool call.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Step</th><th>v1 (release 0.1.0)</th><th>v2 (release 0.2.0)</th></tr></thead>
+      <tbody>
+        <tr><td>Tool result</td><td>The whole listing row, about 3.4 KB</td><td>A projection, about 0.5 KB</td></tr>
+        <tr><td>Repeated identical call</td><td>Executed again, paid for again</td><td>Answered from a per-run cache, in its own span</td></tr>
+        <tr><td><code>"18s"</code> instead of <code>18</code></td><td>Reaches the tool, fails, error payload returned, span stays green</td><td>Repaired to <code>18</code>, span marked <code>harness.tool.arguments_repaired</code></td></tr>
+        <tr><td>Tool failure</td><td>One-line <code>{"ok": false}</code> body, no span status</td><td>Red span with <code>error.type</code> and a structured error body</td></tr>
+        <tr><td>Loop guard</td><td>None</td><td>A tool that failed twice is refused for the rest of the run</td></tr>
+        <tr><td>Turn cap</td><td>12</td><td>10</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="src">Source: <code>shorts_agent/agent.py</code> (<code>MODE_LIMITS</code>) and <code>shorts_agent/tools.py</code> (<code>call_tool</code>).</p>
+
+  <h2>3. The setup</h2>
+  <ul>
+    <li><b>30 runs</b>: 5 briefs × 2 harness versions × 3 repeats.</li>
+    <li><b>Model</b>: <code>gemini-3.5-flash</code> through Google's OpenAI-compatible endpoint, temperature 0.2.</li>
+    <li><b>Tracing</b>: manual <code>gen_ai</code> spans to the Sentry project <code>shorts-packer</code>, with <code>release=shorts-packer@0.1.0</code> or <code>@0.2.0</code> and <code>environment=gemini-3.5-flash</code>.</li>
+    <li><b>Timing</b>: all 30 runs finished between 01:25:52 and 01:34:43 UTC on 2026-12-18, on the same machine.</li>
+    <li><b>Cost</b>: list price from the provider's pricing page on 2026-12-18, $1.50 per 1M input tokens and $9.00 per 1M output tokens for this model, in <code>prices.json</code>.</li>
+  </ul>
+  <p>Repeats are the outer loop in <code>bench.py</code>, so v1 and v2 see the same brief back to back in each repeat. Different repeats are still different samples, so treat the medians below as three samples per cell, not as a controlled paired experiment.</p>
+
+  <h2>4. The numbers</h2>
+  <p>These are the medians of 15 runs per version, copied from <code>results/summary-final.md</code>.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Metric</th><th class="num">v1 (before)</th><th class="num">v2 (after)</th><th class="num">Change</th></tr></thead>
+      <tbody>
+        <tr><td>Runs</td><td class="num">15</td><td class="num">15</td><td class="num">-</td></tr>
+        <tr><td>Latency p50 (ms)</td><td class="num">17,704.9</td><td class="num">16,927.1</td><td class="num">-4.4%</td></tr>
+        <tr><td>Latency p95 (ms)</td><td class="num">25,966.0</td><td class="num">20,593.4</td><td class="num">-20.7%</td></tr>
+        <tr><td>Model calls per run (p50)</td><td class="num">5</td><td class="num">5</td><td class="num">0.0%</td></tr>
+        <tr><td>Tool calls per run (p50)</td><td class="num">4</td><td class="num">4</td><td class="num">0.0%</td></tr>
+        <tr><td>Duplicate tool calls (total)</td><td class="num">0</td><td class="num">0</td><td class="num">-</td></tr>
+        <tr><td>Broken tool calls (total)</td><td class="num">0</td><td class="num">0</td><td class="num">-</td></tr>
+        <tr><td>Arguments repaired (total)</td><td class="num">0</td><td class="num">0</td><td class="num">-</td></tr>
+        <tr><td>Cache hits (total)</td><td class="num">0</td><td class="num">0</td><td class="num">-</td></tr>
+        <tr><td>Tool result chars per run (p50)</td><td class="num">4,224</td><td class="num">1,134</td><td class="num">-73.2%</td></tr>
+        <tr><td>Input tokens per run (p50)</td><td class="num">9,835</td><td class="num">6,385</td><td class="num">-35.1%</td></tr>
+        <tr><td>Output tokens per run (p50)</td><td class="num">273</td><td class="num">272</td><td class="num">-0.4%</td></tr>
+        <tr><td>Cost per run, USD (p50)</td><td class="num">0.017204</td><td class="num">0.012299</td><td class="num">-28.5%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="src">Source: <code>results/summary-final.md</code>, computed by <code>bench.py</code> from <code>results/runs-final.jsonl</code>.</p>
+
+  <h3>What actually changed</h3>
+  <p>With this model the v2 guard rails never fired. It followed the tool schema on every call, so duplicate calls, broken calls, repaired arguments and cache hits are all zero in both columns. All 30 runs ended with a final script.</p>
+  <p>The difference the traces do show is payload size. In v1, <code>fetch_product</code> returned the whole listing row: description, specs, variants, shipping, reviews, FAQ. The largest single tool result in a run had a median of 3,413 characters in v1 and 477 in v2. Since every turn resends the conversation history, that listing was paid for again on each of the following model calls.</p>
+  <p>That is also why the median latency moved only 4.4% while p95 dropped 20.7%. Median runs have a short history, so the payload saving is small. The slow tail is where the history is longest and the repeated listing costs the most. A single average would have hidden that split.</p>
+
+  <h3>Per-brief medians</h3>
+  <p>Each cell is the median of 3 repeats, recomputed from <code>results/runs-final.jsonl</code>.</p>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Brief</th><th class="num">v1 input tokens</th><th class="num">v2 input tokens</th><th class="num">v1 latency (ms)</th><th class="num">v2 latency (ms)</th><th class="num">v1 tool chars</th><th class="num">v2 tool chars</th></tr></thead>
+      <tbody>
+        <tr><td>t1 (GripPro phone mount, 18 s)</td><td class="num">9,933</td><td class="num">5,830</td><td class="num">15,044</td><td class="num">15,332</td><td class="num">4,293</td><td class="num">1,134</td></tr>
+        <tr><td>t2 (ClipMic lavalier, 15 s)</td><td class="num">9,838</td><td class="num">6,705</td><td class="num">17,878</td><td class="num">20,593</td><td class="num">4,219</td><td class="num">1,178</td></tr>
+        <tr><td>t3 (FoldStand tripod, 22 s)</td><td class="num">9,616</td><td class="num">6,417</td><td class="num">18,046</td><td class="num">17,177</td><td class="num">4,236</td><td class="num">1,103</td></tr>
+        <tr><td>t4 (PocketLED light, 15 s)</td><td class="num">9,675</td><td class="num">6,001</td><td class="num">17,705</td><td class="num">14,535</td><td class="num">4,224</td><td class="num">1,139</td></tr>
+        <tr><td>t5 (Teleprompter Mini, 20 s)</td><td class="num">9,051</td><td class="num">6,657</td><td class="num">16,310</td><td class="num">17,972</td><td class="num">4,180</td><td class="num">1,094</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="src">Source: <code>results/runs-final.jsonl</code> (task_id, mode, input_tokens, latency_ms, tool_result_chars). Brief descriptions come from <code>data/tasks.json</code>.</p>
+  <p>Input tokens fell on all five briefs. Latency fell on three and rose on two (t1 and t2 in v2), which is a reminder that 3 repeats per cell is small and that network and model latency move between runs. The stable signal is the token and payload reduction.</p>
+
+  <h2>5. Instrumenting it with manual gen_ai spans</h2>
+  <p>I used the Python SDK with manual instrumentation rather than a framework integration, because the model sits behind a generic OpenAI-compatible endpoint and I wanted one span per model call and one per tool call. The init call has to handle the SDK 3.x data-collection flag:</p>
+<pre><code>import sentry_sdk
+
+try:
+    sentry_sdk.init(
+        dsn=dsn,
+        traces_sample_rate=1.0,
+        environment=model,          # gemini-3.5-flash
+        release="shorts-packer@0.2.0",
+        before_send_span=before_send_span,   # truncates long attributes, scrubs keys
+        data_collection={"gen_ai": {"inputs": True, "outputs": True}},
+    )
+except TypeError:                    # sentry-sdk 2.x fallback
+    sentry_sdk.init(dsn=dsn, traces_sample_rate=1.0,
+                    release="shorts-packer@0.2.0", send_default_pii=True)</code></pre>
+  <p>The root span becomes the trace segment. Children nest under it:</p>
+<pre><code>with sentry_sdk.start_span(
+    name="invoke_agent ShortsPacker",
+    attributes={
+        "sentry.op": "gen_ai.invoke_agent",
+        "gen_ai.operation.name": "invoke_agent",
+        "gen_ai.agent.name": "ShortsPacker",
+        "gen_ai.provider.name": provider,
+        "gen_ai.request.model": model,
+        "gen_ai.input.messages": gen_ai_messages(messages),
+        "gen_ai.tool.definitions": json.dumps(tool_definitions),
+    },
+) as root:
+    ...</code></pre>
+  <p>One run is one trace. That only works if each run calls <code>new_trace()</code> and sets its own conversation id. In a long-lived process the previous propagation context is kept, and run N becomes a second segment of run 1's trace. I also set the release and environment per run through the isolation scope, because <code>sentry_sdk.init</code> reads them once per process:</p>
+<pre><code>import sentry_sdk
+
+def start_run(run_id, release, model):
+    sentry_sdk.new_trace()
+    sentry_sdk.ai.set_conversation_id(run_id)
+    scope = sentry_sdk.get_isolation_scope()
+    scope.set_attribute("sentry.release", release)      # shorts-packer@0.1.0 / @0.2.0
+    scope.set_attribute("sentry.environment", model)    # gemini-3.5-flash</code></pre>
+  <p>A model call gets a <code>chat</code> span that closes before any tool span opens. Token usage is attached to the chat span; the root carries the totals.</p>
+<pre><code>with tracing.chat_span(model=model, provider=provider, messages=messages,
+                       system_instructions=SYSTEM_PROMPT,
+                       tool_definitions=definitions, turn=turn) as chat_span:
+    result = provider.chat(messages, definitions)
+    tracing.record_usage(chat_span, result.usage)
+    # gen_ai.usage.input_tokens, gen_ai.usage.output_tokens,
+    # gen_ai.usage.total_tokens, gen_ai.response.finish_reasons,
+    # gen_ai.output.messages
+</code></pre>
+  <p>A tool call gets its own span, including when the harness repairs an argument or answers from cache. A failure is not hidden in the body only: it sets the span status and <code>error.type</code>.</p>
+<pre><code>with tracing.tool_span(name=call.name, arguments=call.arguments, call_id=call.id) as span:
+    try:
+        content, repaired = call_tool(call.name, call.arguments, normalize=limits["normalize"])
+        if repaired:
+            span.set_attribute("harness.tool.arguments_repaired", True)
+        span.set_attribute("gen_ai.tool.call.result", content)
+    except ToolError as err:
+        tracing.mark_error(span, err.type)          # span.status = "error"; error.type = ...
+        content = json.dumps({"error": {"type": err.type, "message": str(err)}})
+
+tracing.flush()   # short CLI runs exit before the transport drains</code></pre>
+  <p><code>verify_trace.py</code> runs one task per version against a stub fixture model, captures the envelopes the SDK would send, and asserts the span shape: the <code>invoke_agent</code> segment, <code>chat</code> spans with token usage, <code>execute_tool</code> spans, and the conversation id on every gen_ai span. It proves the wiring, not model quality.</p>
+
+  <h2>6. Reproduce it</h2>
+  <p>You need a model endpoint (any OpenAI-compatible one) and a Sentry DSN. The data fixtures ship with the repository, so no other accounts are needed.</p>
+<pre><code>git clone https://github.com/Kimchanghee/shorts-packer-agent.git
+cd shorts-packer-agent
+python3.12 -m venv .venv &amp;&amp; . .venv/bin/activate
+pip install -r requirements.txt
+
+export LLM_BASE_URL=http://localhost:11434/v1   # Ollama, vLLM, LM Studio, OpenAI...
+export LLM_MODEL=qwen3:8b
+export SENTRY_DSN=https://&lt;key&gt;@o&lt;org&gt;.ingest.sentry.io/&lt;project&gt;
+# export LLM_MAX_TOKENS=4096   # Gemini 3.x counts thinking tokens against max_tokens
+
+python run_demo.py --task t1 --mode v2          # one run, printed
+python verify_trace.py                          # span shape check, no Sentry account needed
+python bench.py --tasks all --modes v1,v2 --repeats 3</code></pre>
+  <p><code>bench.py</code> refuses to start without <code>SENTRY_DSN</code> (use <code>--no-sentry</code> for a dry run) and prints a warning if the model name starts with <code>stub</code>, because stub numbers are synthetic and must not be published.</p>
+
+  <h2>7. Six SDK notes that are not in the docs</h2>
+  <ol>
+    <li><b><code>start_transaction</code> is gone in sentry-sdk 3.x.</b> A root <code>start_span</code> with <code>sentry.op="gen_ai.invoke_agent"</code> becomes the segment. There is no separate transaction to create.</li>
+    <li><b><code>send_default_pii</code> is rejected in 3.1.0</b>, not just deprecated. Model input and output are controlled by <code>data_collection={"gen_ai": {"inputs": True, "outputs": True}}</code>.</li>
+    <li><b>Every run shared one trace until I called <code>sentry_sdk.new_trace()</code>.</b> A long-lived process keeps the previous propagation context, so run N becomes another segment of run 1's trace and the Agents overview counts one run instead of N.</li>
+    <li><b><code>chat</code> has to close before <code>execute_tool</code> opens.</b> Otherwise tool time is charged to model latency and the Models tab is a lie.</li>
+    <li><b>A short CLI run exits before the transport drains.</b> <code>sentry_sdk.flush()</code> at the end of the run, or half the spans never leave the process.</li>
+    <li><b>Release and environment are read once at <code>sdk.init</code>.</b> A bench that runs both versions in one process lands in one release unless you set them on the isolation scope per run, as in the snippet above.</li>
+  </ol>
+  <p>Two more came from the provider side: Gemini 3.x through its OpenAI-compatible endpoint requires the <code>thought_signature</code> inside <code>tool_calls</code> to be echoed back on the next turn, and its thinking tokens count against <code>max_tokens</code>. With the default 900, most runs ended with <code>finish_reason: length</code> and no final script. The bench was run with <code>LLM_MAX_TOKENS=4096</code>.</p>
+
+  <h2>8. Limits and what I would test next</h2>
+  <ul>
+    <li><b>One model, five briefs, three repeats.</b> The token and payload effect is stable across all five briefs. The latency effect is not; a larger repeat count is the obvious next run.</li>
+    <li><b>The guard rails never fired with this model.</b> Duplicate caching, argument repair and the tool budget are tested by <code>tests/test_pipeline.py</code> with a stub fixture, not by these 30 runs. A weaker model that writes <code>"18s"</code> would exercise them.</li>
+    <li><b>Cost is a list-price estimate.</b> It uses the published per-token rates on 2026-12-18, not an invoice. A local model would show a token figure and no dollar cost.</li>
+    <li><b>Next test.</b> Keep the v1 prompt and drop only the payload projection, then keep the projection and change nothing else. The two harness versions here change several things at once, which is fine for the story but not for isolating each variable.</li>
+  </ul>
+
+  <div class="next">
+    <b>Code, data and screenshots:</b>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent">github.com/Kimchanghee/shorts-packer-agent</a>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/summary-final.md">results/summary-final.md</a>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/runs-final.jsonl">results/runs-final.jsonl</a>
+    <a href="https://cdn.jsdelivr.net/gh/Kimchanghee/shorts-packer-agent@main/docs/shorts-packer-demo.mp4">70-second demo video</a>
+  </div>
+
+  <p style="margin-top:22px"><a href="./">← Back to writing samples</a> · Next: <a href="css-container-queries-has-comparison-table.html">a comparison table with @container and :has()</a></p>
+
+  <footer>
+    <p>Written by Changhee Kim · 2026-12-25 · <a href="./">Writing samples</a></p>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing samples | Changhee Kim</title>
+<meta name="description" content="Technical writing samples by Changhee Kim: a 30-run LLM agent tracing benchmark, a responsive comparison table tutorial with @container and :has(), and a note comparing browser, CLI and scheduler automation stacks.">
+<link rel="canonical" href="https://kimchanghee.github.io/writing/">
+<meta property="og:title" content="Writing samples | Changhee Kim">
+<meta property="og:description" content="Tutorials and build notes from systems I run: LLM agent tracing, modern CSS, and automation stacks.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kimchanghee.github.io/writing/">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Writing samples | Changhee Kim",
+  "url": "https://kimchanghee.github.io/writing/",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "hasPart": [
+    {
+      "@type": "TechArticle",
+      "name": "What 30 traces showed when I cut an LLM agent's tool payload by 73%",
+      "url": "https://kimchanghee.github.io/writing/llm-agent-tracing-benchmark.html"
+    },
+    {
+      "@type": "TechArticle",
+      "name": "A comparison table that responds to its container, not the screen",
+      "url": "https://kimchanghee.github.io/writing/css-container-queries-has-comparison-table.html"
+    },
+    {
+      "@type": "TechArticle",
+      "name": "Three automation stacks: browser, CLI and scheduler",
+      "url": "https://kimchanghee.github.io/writing/three-automation-stacks.html"
+    }
+  ]
+}
+</script>
+<style>
+:root{--bg:#f7f9fc;--card:#ffffff;--ink:#111827;--muted:#5b6785;--line:#dde4f2;--accent:#1f5fd1;--accent2:#0a7f5a;--code:#f1f4fa}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--card:#121a2f;--ink:#eef2ff;--muted:#a7b3d1;--line:#26324f;--accent:#6ea8fe;--accent2:#7cf0c0;--code:#0d1427}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:32px 20px 72px}
+.kicker{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.12;letter-spacing:-.02em;margin:8px 0 12px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 26px;max-width:720px}
+h2{font-size:24px;margin:40px 0 12px;letter-spacing:-.01em}
+.samples{display:grid;gap:14px}
+.sample{display:block;text-decoration:none;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:18px 20px}
+.sample:hover{border-color:var(--accent)}
+.sample .tag{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.sample h2{font-size:21px;margin:4px 0 6px;line-height:1.3}
+.sample p{margin:0 0 8px;color:var(--muted);font-size:15px}
+.sample .go{font-size:14px;font-weight:700;color:var(--accent2)}
+.box{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px;margin:28px 0 0;font-size:14.5px}
+.box p{margin:6px 0}
+.box b{color:var(--ink)}
+code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:0.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">Writing samples · Changhee Kim</p>
+    <h1>Technical writing samples</h1>
+    <p class="lede">I am a software developer in Incheon, South Korea. I build and run automation systems: LLM agent pipelines, browser jobs and scheduled tasks. Each sample below is written the way I would hand a piece to an editor: real numbers, code that runs, and the parts that went wrong.</p>
+  </header>
+
+  <div class="samples">
+    <a class="sample" href="llm-agent-tracing-benchmark.html">
+      <div class="tag">LLM agents · Tracing · Python · 30-run benchmark</div>
+      <h2>What 30 traces showed when I cut an LLM agent's tool payload by 73%</h2>
+      <p>Two harness versions, same model, same prompt, 30 runs. Input tokens per run fell 35.1%, tool result size fell 73.2%, p95 latency fell 20.7% and cost per run fell 28.5%. The article covers the manual gen_ai spans, the span tree, the numbers and the SDK notes that did not make the docs.</p>
+      <span class="go">Read the sample →</span>
+    </a>
+
+    <a class="sample" href="css-container-queries-has-comparison-table.html">
+      <div class="tag">CSS · @container · :has() · Live demo</div>
+      <h2>A comparison table that responds to its container, not the screen</h2>
+      <p>A pricing table that reflows from four columns to stacked cards based on its container width. <code>:has()</code> handles the selected plan and the differences-only filter without JavaScript. Includes a live demo you can resize and the full CSS.</p>
+      <span class="go">Read the sample →</span>
+    </a>
+
+    <a class="sample" href="three-automation-stacks.html">
+      <div class="tag">Automation · Playwright · Scheduling · Architecture</div>
+      <h2>Three automation stacks: browser, CLI and scheduler</h2>
+      <p>The same job can live in a browser, in a command line tool or behind a scheduler. They fail in different ways, and mixing them up is expensive. A decision table, three reference implementations and the checks that keep each one honest.</p>
+      <span class="go">Read the sample →</span>
+    </a>
+  </div>
+
+  <div class="box">
+    <p><b>Code and data.</b> The benchmark article comes with a public repository: <a href="https://github.com/Kimchanghee/shorts-packer-agent">github.com/Kimchanghee/shorts-packer-agent</a>. It holds the agent source, the raw 30-run records (<code>results/runs-final.jsonl</code>), the computed table (<code>results/summary-final.md</code>), the Sentry screenshots and a 70-second demo video. The code is MIT licensed.</p>
+    <p><b>About these samples.</b> All three are original technical work. There are no affiliate links, sponsored placements or discount codes on this page or in the linked articles. The pages do not use trackers or ads.</p>
+    <p><b>Contact.</b> <a href="https://github.com/Kimchanghee">github.com/Kimchanghee</a></p>
+  </div>
+
+  <footer>
+    <p>Last updated 2026-12-25 · Changhee Kim</p>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three automation stacks: browser, CLI and scheduler | Changhee Kim</title>
+<meta name="description" content="A practical comparison of three automation architectures (Playwright browser jobs, CLI tools and check-gated schedulers): where each fits, how they fail, and small runnable reference implementations.">
+<link rel="canonical" href="https://kimchanghee.github.io/writing/three-automation-stacks.html">
+<meta property="og:title" content="Three automation stacks: browser, CLI and scheduler">
+<meta property="og:description" content="Same job, three shapes. Where each stack fits, how it fails, and the patterns that keep all three honest.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://kimchanghee.github.io/writing/three-automation-stacks.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Three automation stacks: browser, CLI and scheduler",
+  "description": "A practical comparison of three automation architectures (Playwright browser jobs, CLI tools and check-gated schedulers): where each fits, how they fail, and small runnable reference implementations.",
+  "datePublished": "2026-12-25",
+  "dateModified": "2026-12-25",
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "publisher": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "mainEntityOfPage": {"@type": "WebPage", "@id": "https://kimchanghee.github.io/writing/three-automation-stacks.html"},
+  "about": [{"@type": "Thing", "name": "Automation"}, {"@type": "Thing", "name": "Playwright"}, {"@type": "Thing", "name": "Scheduling"}]
+}
+</script>
+<style>
+:root{--bg:#f7f9fc;--card:#ffffff;--ink:#111827;--muted:#5b6785;--line:#dde4f2;--accent:#1f5fd1;--accent2:#0a7f5a;--code:#f1f4fa}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--card:#121a2f;--ink:#eef2ff;--muted:#a7b3d1;--line:#26324f;--accent:#6ea8fe;--accent2:#7cf0c0;--code:#0d1427}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 72px}
+.crumb{font-size:13px;color:var(--muted);margin:0 0 16px}
+.crumb a{text-decoration:none}
+.kicker{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0}
+h1{font-size:clamp(30px,4.8vw,44px);line-height:1.14;letter-spacing:-.02em;margin:8px 0 12px}
+.byline{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 22px}
+h2{font-size:clamp(22px,3vw,28px);margin:42px 0 12px;letter-spacing:-.01em;line-height:1.3}
+h3{font-size:19px;margin:26px 0 8px}
+p{margin:0 0 15px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13.5px/1.62 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:14px 0 20px}
+pre code{background:none;border:0;padding:0;font:inherit}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:16px 0 22px}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--code);color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:700;width:150px}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:10px;background:var(--card);padding:10px 14px;font-size:14.5px;margin:16px 0 20px}
+.next{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px;margin:30px 0 0;font-size:14.5px}
+footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="crumb"><a href="./">Writing samples</a> › Three automation stacks</p>
+
+  <header>
+    <p class="kicker">Sample 03 · Automation architecture · Playwright · Scheduling</p>
+    <h1>Three automation stacks: browser, CLI and scheduler</h1>
+    <p class="byline">Changhee Kim · 2026-12-25 · 8 min read</p>
+    <p class="lede">Most automation I build fits one of three shapes: a browser, a command line tool, or a scheduler that runs a check before anything else. On paper they do the same thing. In production they fail in completely different ways, and choosing the wrong shape is the expensive mistake.</p>
+  </header>
+
+  <h2>The three shapes at a glance</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Dimension</th><th>Browser</th><th>CLI</th><th>Scheduler</th></tr></thead>
+      <tbody>
+        <tr><td>What it is</td><td>A Playwright (or similar) process with a logged-in browser context</td><td>A single entry point with arguments and an exit code</td><td>A timer that runs a small check, then opens a job only when the check says there is work</td></tr>
+        <tr><td>Best for</td><td>Sites without an API, UI-only flows, one-off logins</td><td>Deterministic transforms, file and API jobs, reproducible runs</td><td>Recurring jobs where "nothing to do" is the normal answer</td></tr>
+        <tr><td>State</td><td>Browser profile, cookies, localStorage</td><td>Input files and flags. Nothing implicit</td><td>State directory, lock file, last-run marker</td></tr>
+        <tr><td>Auth</td><td>Session cookie. Expires silently</td><td>Environment variables or a token file</td><td>Service credentials from a secret store</td></tr>
+        <tr><td>Retries</td><td>Reload and wait. A click is not always safe to replay</td><td>Exit code non-zero, rerun. Idempotent by key</td><td>The check gate decides whether a run happens at all</td></tr>
+        <tr><td>Observability</td><td>Screenshot, Playwright trace, console log</td><td>JSON on stdout, log on stderr, exit code</td><td>One log directory per run, exit code, alert if a scheduled slot has no output</td></tr>
+        <tr><td>Typical failure</td><td>Selector drift, login wall, CAPTCHA</td><td>Partial output, wrong working directory, silent non-zero exit</td><td>Overlapping runs, timezone mistakes, a check that always passes</td></tr>
+        <tr><td>Cost per run</td><td>Browser startup plus memory</td><td>Seconds of CPU</td><td>Negligible</td></tr>
+        <tr><td>Do not use when</td><td>A stable API exists</td><td>A person must react to a UI state change</td><td>You need sub-minute latency</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="note"><b>Rule of thumb.</b> Prefer the least powerful stack that can do the job: API call, then CLI, then browser. Add a scheduler only when the job has to run without a person, and put the decision in a check, not in the job.</p>
+
+  <h2>1. Browser stack</h2>
+  <p>Use it when the site has no API and the flow lives in the DOM. I keep one browser context per job, never share cookies between jobs, and save the storage state to a file so the login step does not run on every job. Waits go on a selector or a role, not on <code>sleep</code>. A failure always leaves a screenshot behind.</p>
+<pre><code>from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
+
+def run(job, state_file="state.json"):
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        ctx = browser.new_context(storage_state=state_file)
+        page = ctx.new_page()
+        try:
+            page.goto(job.url, wait_until="domcontentloaded", timeout=30_000)
+            page.get_by_role("button", name=job.button).click()
+            page.wait_for_selector(job.ready_selector, timeout=15_000)
+            rows = page.locator(job.row_selector).all_inner_texts()
+            page.screenshot(path=f"artifacts/{job.id}.png", full_page=True)
+            return rows
+        except PWTimeout:
+            page.screenshot(path=f"artifacts/{job.id}-fail.png", full_page=True)
+            raise
+        finally:
+            ctx.close()
+            browser.close()</code></pre>
+  <p>Two rules I do not bend. If the page shows a CAPTCHA or a login wall, stop the run and report it. Do not build retry loops around a challenge. And if the site offers a CSV export or an API, take that instead; the browser is the fallback, not the default.</p>
+  <p>The expensive failure is silent session expiry. A cookie that died yesterday looks like a normal page until the selector times out 20 minutes into a run. A cheap guard is a preflight check: open the account page, assert the logged-in element exists, and fail in two seconds instead of twenty minutes.</p>
+
+  <h2>2. CLI stack</h2>
+  <p>A CLI job has one entry point, reads its inputs from arguments or a file, writes a machine-readable result and exits with a status. If it cannot do the job, it must say so through the exit code, not just a printed sentence. State goes to a temp file and is moved into place atomically, so a crash never leaves a half-written file.</p>
+<pre><code>import argparse
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+def atomic_write(path: Path, text: str) -&gt; None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, path)
+
+def main() -&gt; int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", required=True)
+    ap.add_argument("--out", required=True)
+    args = ap.parse_args()
+    try:
+        records = json.loads(Path(args.input).read_text(encoding="utf-8"))
+        rows = [transform(r) for r in records]
+        atomic_write(Path(args.out), json.dumps({"ok": True, "rows": rows}))
+        return 0
+    except Exception as err:
+        print(json.dumps({"ok": False, "error": str(err)}), file=sys.stderr)
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main())</code></pre>
+  <p>This is the stack I test first. It needs no browser, no timer and no account, so the same command runs on my laptop and in CI. When I say a CLI is "done" I mean <code>python job.py --input x --out y</code> returns 0, writes a parseable file, and returns 1 with a reason when it does not.</p>
+  <p>A real example is the benchmark tool in my public repo, <code>bench.py</code>. It refuses to start when <code>SENTRY_DSN</code> is missing, warns when the model is a stub, and writes one JSONL record per run plus a markdown table computed from those records. The checks are in the command itself, which is why the numbers in the article can be traced back to a file.</p>
+
+  <h2>3. Scheduler stack</h2>
+  <p>A scheduler is not a bigger CLI. The useful version is a timer that runs a tiny check, and a job that only starts if the check exits 0. Most of the time the check says "nothing changed" and the job never starts. That keeps the expensive part off the clock and keeps the answer honest.</p>
+  <p>Wrap the run in a lock so two instances cannot overlap, and give every run its own log file:</p>
+<pre><code>#!/usr/bin/env bash
+# run-if-due.sh: start the job only when the check says there is work
+set -euo pipefail
+STATE_DIR="${STATE_DIR:-$HOME/.local/state/job}"
+mkdir -p "$STATE_DIR/runs"
+
+exec 9&gt;"$STATE_DIR/lock"
+flock -n 9 || { echo "already running"; exit 0; }
+
+if ! python /opt/job/check.py --state "$STATE_DIR/last_seen.json"; then
+  echo "nothing to do $(date -Is)" &gt;&gt; "$STATE_DIR/runs/skip.log"
+  exit 0
+fi
+
+stamp="$(date +%Y%m%dT%H%M%S)"
+python /opt/job/main.py --out "$STATE_DIR/out/$stamp.json" &gt;&gt; "$STATE_DIR/runs/$stamp.log" 2&gt;&amp;1
+echo $? &gt; "$STATE_DIR/runs/$stamp.exit"</code></pre>
+  <p>The matching cron entry is one line, for example <code>*/30 * * * * /opt/job/run-if-due.sh</code>. The check program is small and side-effect free: it reads the last-seen state, compares it with the current list, exits 0 if there is a new item and 1 otherwise. It does not write anything.</p>
+  <p>What fails here is rarely the job. It is the quiet stuff: a timezone that shifts the run by an hour, a lock file on a path that is not shared between hosts, and a check that keeps returning 0 because its comparison key changed. I watch for silence: if a job that usually logs a line every day has no new log for two days, that is the alert.</p>
+
+  <h2>How I choose</h2>
+  <ol>
+    <li><b>Is there an API?</b> Use it from a CLI or a scheduled job. Do not open a browser for data the vendor already serves as JSON.</li>
+    <li><b>Does the input need a person's judgment?</b> Make a CLI that prints the result and exits. Do not schedule it yet.</li>
+    <li><b>Is the flow only in the DOM?</b> Use the browser stack. Keep the session state in a file and take a screenshot on failure.</li>
+    <li><b>Does it need to run without you on a clock?</b> Put the decision in a check and the action in a job, behind a lock and a per-run log directory.</li>
+  </ol>
+
+  <h2>Patterns that hold in all three</h2>
+  <ul>
+    <li><b>Separate the decision from the action.</b> The check reads state. The job changes state. A check that also performs the action cannot tell you whether anything happened.</li>
+    <li><b>Give every run an id and a record.</b> Timestamped output files, one JSON object per item, or one log folder per run. You will need the record when the numbers disagree.</li>
+    <li><b>Make reruns safe.</b> Key an item by its id, not by its position in a list. A rerun after a half-finished batch should skip the items already done.</li>
+    <li><b>Fail loud to a person, succeed quiet.</b> A failure sends one message with the exit code and the evidence path. A success writes its line and says nothing else.</li>
+    <li><b>Cap the blast radius.</b> Limit items per run, retries per item and spend per day. A job that cannot loop forever cannot take the whole night.</li>
+  </ul>
+
+  <div class="next">
+    <b>Next sample:</b> <a href="llm-agent-tracing-benchmark.html">LLM agent tracing benchmark (30 runs)</a> ·
+    <a href="css-container-queries-has-comparison-table.html">Responsive comparison tables with @container and :has()</a> ·
+    <a href="./">All writing samples</a>
+  </div>
+
+  <footer>
+    <p>Written by Changhee Kim · 2026-12-25 · <a href="./">Writing samples</a></p>
+  </footer>
+</div>
+</body>
+</html>

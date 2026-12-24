@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+Allow: /writing/
+Allow: /comparisons/
+Disallow: /comparisons/go/
 
 Sitemap: https://kimchanghee.github.io/sitemap.xml

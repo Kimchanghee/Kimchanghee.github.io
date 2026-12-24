@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Redirecting to StoryCut</title>
+<meta http-equiv="refresh" content="0; url=https://www.storycut.com/?ref=kimchanghee">
+<script>
+(function () {
+  var target = "https://www.storycut.com/?ref=kimchanghee";
+  try {
+    var src = new URLSearchParams(location.search).get("src") || "direct";
+    var key = "cmp_click_storycut";
+    var prev = [];
+    try { prev = JSON.parse(localStorage.getItem(key) || "[]"); } catch (e) { prev = []; }
+    prev.push({ src: src, t: new Date().toISOString() });
+    localStorage.setItem(key, JSON.stringify(prev.slice(-20)));
+  } catch (e) {}
+  location.replace(target);
+})();
+</script>
+</head>
+<body>
+<p>Redirecting to <a href="https://www.storycut.com/?ref=kimchanghee" rel="sponsored nofollow noopener">StoryCut</a>. If nothing happens, use the link.</p>
+<p><a href="../storycut-vs-opusclip.html">Back to the comparison</a></p>
+</body>
+</html>
