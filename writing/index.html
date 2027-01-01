@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Writing samples | Changhee Kim</title>
-<meta name="description" content="Technical writing samples by Changhee Kim: a 30-run LLM agent tracing benchmark, a responsive comparison table tutorial with @container and :has(), and a note comparing browser, CLI and scheduler automation stacks.">
+<meta name="description" content="Technical writing samples by Changhee Kim: a 30-run LLM agent tracing benchmark, a CI regression gate for OpenTelemetry gen_ai spans, a responsive comparison table tutorial with @container and :has(), and a note comparing browser, CLI and scheduler automation stacks.">
 <link rel="canonical" href="https://kimchanghee.github.io/writing/">
 <meta property="og:title" content="Writing samples | Changhee Kim">
 <meta property="og:description" content="Tutorials and build notes from systems I run: LLM agent tracing, modern CSS, and automation stacks.">
@@ -16,7 +16,7 @@
   "@type": "CollectionPage",
   "name": "Writing samples | Changhee Kim",
   "url": "https://kimchanghee.github.io/writing/",
-  "dateModified": "2026-12-25",
+  "dateModified": "2027-01-01",
   "inLanguage": "en",
   "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
   "hasPart": [
@@ -34,6 +34,11 @@
       "@type": "TechArticle",
       "name": "Three automation stacks: browser, CLI and scheduler",
       "url": "https://kimchanghee.github.io/writing/three-automation-stacks.html"
+    },
+    {
+      "@type": "TechArticle",
+      "name": "A CI regression gate for OpenTelemetry gen_ai spans",
+      "url": "https://kimchanghee.github.io/writing/otel-genai-ci-regression-gate.html"
     }
   ]
 }
@@ -93,16 +98,23 @@ footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid 
       <p>The same job can live in a browser, in a command line tool or behind a scheduler. They fail in different ways, and mixing them up is expensive. A decision table, three reference implementations and the checks that keep each one honest.</p>
       <span class="go">Read the sample →</span>
     </a>
+
+    <a class="sample" href="otel-genai-ci-regression-gate.html">
+      <div class="tag">LLM agents · OpenTelemetry gen_ai · CI · Python · pytest</div>
+      <h2>A CI regression gate for OpenTelemetry gen_ai spans</h2>
+      <p>Turn gen_ai spans into a pytest gate: normalize exporter attributes, reduce one trace to one run record, and check tool payload, tokens, p95 latency and cost against budgets and a stored baseline. Includes the reducer code, the overlap and missing-usage guards, and a run against the 30 benchmark records.</p>
+      <span class="go">Read the sample →</span>
+    </a>
   </div>
 
   <div class="box">
-    <p><b>Code and data.</b> The benchmark article comes with a public repository: <a href="https://github.com/Kimchanghee/shorts-packer-agent">github.com/Kimchanghee/shorts-packer-agent</a>. It holds the agent source, the raw 30-run records (<code>results/runs-final.jsonl</code>), the computed table (<code>results/summary-final.md</code>), the Sentry screenshots and a 70-second demo video. The code is MIT licensed.</p>
-    <p><b>About these samples.</b> All three are original technical work. There are no affiliate links, sponsored placements or discount codes on this page or in the linked articles. The pages do not use trackers or ads.</p>
+    <p><b>Code and data.</b> The tracing benchmark and the gen_ai CI gate article come with a public repository: <a href="https://github.com/Kimchanghee/shorts-packer-agent">github.com/Kimchanghee/shorts-packer-agent</a>. It holds the agent source, the raw 30-run records (<code>results/runs-final.jsonl</code>), the computed table (<code>results/summary-final.md</code>), the price table (<code>prices.json</code>), the Sentry screenshots and a 70-second demo video. The code is MIT licensed.</p>
+    <p><b>About these samples.</b> All four are original technical work. There are no affiliate links, sponsored placements or discount codes on this page or in the linked articles. The pages do not use trackers or ads.</p>
     <p><b>Contact.</b> <a href="https://github.com/Kimchanghee">github.com/Kimchanghee</a></p>
   </div>
 
   <footer>
-    <p>Last updated 2026-12-25 · Changhee Kim</p>
+    <p>Last updated 2027-01-01 · Changhee Kim</p>
   </footer>
 </div>
 </body>

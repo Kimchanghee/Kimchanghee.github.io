@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A CI regression gate for OpenTelemetry gen_ai spans | Changhee Kim</title>
+<meta name="description" content="How to turn OpenTelemetry gen_ai spans into a CI gate: normalize tool-payload and token attributes, reduce one trace to one run record, compare p50 and p95 against budgets and a stored baseline, and fail with the trace that caused it. Demonstrated on a 30-run LLM agent benchmark.">
+<link rel="canonical" href="https://kimchanghee.github.io/writing/otel-genai-ci-regression-gate.html">
+<meta property="og:title" content="A CI regression gate for OpenTelemetry gen_ai spans">
+<meta property="og:description" content="Dashboards show a cost regression late. A pytest gate over gen_ai spans fails the build and names the trace: payload, tokens, p95 and cost budgets against a stored baseline.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://kimchanghee.github.io/writing/otel-genai-ci-regression-gate.html">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "A CI regression gate for OpenTelemetry gen_ai spans",
+  "description": "How to turn OpenTelemetry gen_ai spans into a CI gate: normalize tool-payload and token attributes, reduce one trace to one run record, compare p50 and p95 against budgets and a stored baseline, and fail with the trace that caused it. Demonstrated on a 30-run LLM agent benchmark.",
+  "datePublished": "2027-01-01",
+  "dateModified": "2027-01-01",
+  "inLanguage": "en",
+  "author": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "publisher": {"@type": "Person", "name": "Changhee Kim", "url": "https://github.com/Kimchanghee"},
+  "mainEntityOfPage": {"@type": "WebPage", "@id": "https://kimchanghee.github.io/writing/otel-genai-ci-regression-gate.html"},
+  "about": [{"@type": "Thing", "name": "OpenTelemetry gen_ai"}, {"@type": "Thing", "name": "LLM agent tracing"}, {"@type": "Thing", "name": "Continuous integration"}]
+}
+</script>
+<style>
+:root{--bg:#f7f9fc;--card:#ffffff;--ink:#111827;--muted:#5b6785;--line:#dde4f2;--accent:#1f5fd1;--accent2:#0a7f5a;--code:#f1f4fa;--warn:#8a5a00;--warnbg:#fff7e0}
+@media (prefers-color-scheme: dark){:root{--bg:#0b1020;--card:#121a2f;--ink:#eef2ff;--muted:#a7b3d1;--line:#26324f;--accent:#6ea8fe;--accent2:#7cf0c0;--code:#0d1427;--warn:#ffd166;--warnbg:rgba(255,209,102,.08)}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:860px;margin:0 auto;padding:28px 20px 72px}
+.crumb{font-size:13px;color:var(--muted);margin:0 0 16px}
+.crumb a{text-decoration:none}
+.kicker{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent2);font-weight:700;margin:0}
+h1{font-size:clamp(30px,4.8vw,44px);line-height:1.14;letter-spacing:-.02em;margin:8px 0 12px}
+.byline{color:var(--muted);font-size:14px;margin:0 0 18px}
+.lede{font-size:19px;color:var(--muted);margin:0 0 22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:20px 0 26px}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:12px 14px}
+.stat b{display:block;font-size:26px;line-height:1.15;color:var(--accent2);letter-spacing:-.01em}
+.stat span{font-size:12.5px;color:var(--muted)}
+h2{font-size:clamp(22px,3vw,28px);margin:42px 0 12px;letter-spacing:-.01em;line-height:1.3}
+h3{font-size:19px;margin:26px 0 8px}
+p{margin:0 0 15px}
+ul,ol{padding-left:22px}
+li{margin:5px 0}
+.note{border:1px solid var(--line);border-left:4px solid var(--accent2);border-radius:10px;background:var(--card);padding:10px 14px;font-size:14.5px;margin:16px 0 20px}
+.note b{color:var(--accent2)}
+code{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:0.88em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:13.5px/1.62 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:14px 0 20px}
+pre code{background:none;border:0;padding:0;font:inherit}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:16px 0 8px}
+table{border-collapse:collapse;width:100%;min-width:640px;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:var(--code);color:var(--muted);font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.src{font-size:12.5px;color:var(--muted);margin:4px 0 18px}
+.tree{white-space:pre;background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;font:13.5px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-x:auto}
+.out{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow-x:auto;font:12.8px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:14px 0 20px;white-space:pre}
+.next{border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px 18px;margin:30px 0 0;font-size:14.5px}
+.next a{display:inline-block;margin:4px 12px 4px 0}
+footer{margin-top:44px;color:var(--muted);font-size:12.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="crumb"><a href="./">Writing samples</a> › gen_ai CI regression gate</p>
+
+  <header>
+    <p class="kicker">Sample 04 · LLM agents · OpenTelemetry gen_ai · CI · Python</p>
+    <h1>A CI regression gate for OpenTelemetry gen_ai spans</h1>
+    <p class="byline">Changhee Kim · 2027-01-01 · 11 min read</p>
+    <p class="lede">A dashboard tells you about a cost regression after someone looks at the bill. A gate tells you before the change merges. This sample turns gen_ai spans into one record per trace, checks tool payload, tokens, p95 latency and cost against budgets and a stored baseline, and fails with the trace that caused it. I ran it against the 30 records from my agent tracing benchmark.</p>
+  </header>
+
+  <div class="stats" aria-label="Baseline vs previous harness (from the benchmark records)">
+    <div class="stat"><b>-73.2%</b><span>tool result chars per run, p50 (4,224 to 1,134)</span></div>
+    <div class="stat"><b>-35.1%</b><span>input tokens per run, p50 (9,835 to 6,385)</span></div>
+    <div class="stat"><b>-20.7%</b><span>p95 latency (25,966.0 to 20,593.4 ms)</span></div>
+    <div class="stat"><b>-28.5%</b><span>cost per run, p50 ($0.017204 to $0.012299)</span></div>
+  </div>
+
+  <p class="note"><b>Where the numbers come from.</b> Every measured figure in this article is computed from the 30 run records in <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/runs-final.jsonl"><code>results/runs-final.jsonl</code></a> (5 briefs, 2 harness versions, 3 repeats, model <code>gemini-3.5-flash</code>, run 2026-12-18). The budget thresholds, the 15% tolerance, the span fixture and the overlapping-span fixture are <b>examples</b> built for this walkthrough. They are not vendor recommendations and they are not production telemetry. The gate script, its fixtures and its 8 tests were run locally on 2027-01-01 against those records.</p>
+
+  <h2>1. Why a gate and not another dashboard</h2>
+  <p>I already had the traces and the before/after table. What I did not have was a check that stops a change. The expensive failure in an agent is rarely one bad run. It is a prompt edit or a tool refactor that quietly puts a 3.4 KB listing back into every turn, and nobody notices until the monthly bill or the p95 chart looks wrong.</p>
+  <p>A dashboard answers "what happened". A gate answers a narrower question: is this build worse than the last known good one, and if so, which trace shows it? Keeping it narrow is what makes it cheap enough to run every night. The whole gate is one Python module, one pytest file and two JSON files: <code>budgets.json</code> for absolute caps and <code>baseline.json</code> for the last green run.</p>
+
+  <h2>2. What the gate reads</h2>
+  <p>The agent emits manual <code>gen_ai</code> spans: an <code>invoke_agent</code> root, a <code>chat</code> span per model call and an <code>execute_tool</code> span per tool call. Auto-instrumentation from an SDK produces the same tree with the same attribute family, so the gate should not care which one produced it. Three input shapes are accepted:</p>
+  <ul>
+    <li><b>Flat span JSONL</b>, one span per line, what my exporter writes.</li>
+    <li><b>OTLP/JSON</b>, the <code>resourceSpans[].scopeSpans[].spans[]</code> export from a collector, with attributes in OTLP's <code>{"key": ..., "value": {"stringValue": ...}}</code> form.</li>
+    <li><b>Run records</b>, one run per trace, which is the shape of <code>results/runs-final.jsonl</code> from the benchmark.</li>
+  </ul>
+  <p>One span in the flat shape looks like this (the tool result string is cut here for width):</p>
+<pre><code>{"trace_id":"trace-0001","span_id":"f1","parent_span_id":"r1",
+ "name":"execute_tool fetch_product","start_ms":1100,"end_ms":1160,"status":"OK",
+ "attributes":{"gen_ai.operation.name":"execute_tool","gen_ai.tool.name":"fetch_product",
+               "gen_ai.tool.call.result":"{\"title\": \"GripPro phone mount ...\"}"}}</code></pre>
+  <p>Exporters disagree on names, and that disagreement belongs at the edge of the gate, not inside the budget code. The loader keeps one alias table and one coercion function. <code>gen_ai.usage.prompt_tokens</code> and <code>gen_ai.usage.input_tokens</code> are the same field; <code>sentry.op</code> carries <code>gen_ai.chat</code> where <code>gen_ai.operation.name</code> carries <code>chat</code>; OTLP wraps every integer as <code>{"intValue": "150"}</code> or a string, and some SDK builds send token counts as <code>"150"</code> outright. A count that cannot be parsed is <code>None</code>, never zero.</p>
+<pre><code>ATTR_ALIASES = {
+    "operation": ("gen_ai.operation.name", "sentry.op"),
+    "input_tokens": ("gen_ai.usage.input_tokens", "gen_ai.usage.prompt_tokens", "llm.usage.prompt_tokens"),
+    "output_tokens": ("gen_ai.usage.output_tokens", "gen_ai.usage.completion_tokens", "llm.usage.completion_tokens"),
+    "tool_name": ("gen_ai.tool.name",),
+    "tool_result": ("gen_ai.tool.call.result", "gen_ai.tool.result"),
+    "model": ("gen_ai.request.model", "gen_ai.response.model"),
+    "finish_reasons": ("gen_ai.response.finish_reasons",),
+}
+
+def decode_any_value(value):
+    if isinstance(value, dict):
+        if "stringValue" in value:  return value["stringValue"]
+        if "intValue" in value:     return int(value["intValue"])
+        if "doubleValue" in value:  return float(value["doubleValue"])
+        if "arrayValue" in value:   return [decode_any_value(v) for v in value["arrayValue"].get("values", [])]
+    return value
+
+def coerce_int(value):
+    if value is None or value == "":      return None
+    if isinstance(value, bool):           return int(value)
+    if isinstance(value, (int, float)):   return int(value)
+    if isinstance(value, str):
+        try:    return int(float(value))
+        except ValueError: return None
+    return None
+
+def attr(attributes, canonical):
+    for name in ATTR_ALIASES[canonical]:
+        if attributes.get(name) is not None:
+            return attributes[name]
+    return None</code></pre>
+  <p class="src">From <code>genai_gate.py</code>. The alias list is data, not logic: when a new exporter shows up, add its attribute name to the tuple and the rest of the gate keeps working.</p>
+
+  <h2>3. From spans to one run record</h2>
+  <p>The gate's unit is a run, not a span. One trace is one agent run, and a run record carries just what a budget can be checked against:</p>
+  <ul>
+    <li><b>Input and output tokens</b> are summed over the <code>chat</code> spans. They are not read from the root span, which in some SDKs repeats the total and would double count.</li>
+    <li><b>Tool payload</b> is the total character length of <code>gen_ai.tool.call.result</code> over the <code>execute_tool</code> spans, plus the size and tool name of the largest single result.</li>
+    <li><b>Duration</b> is the span between the earliest start and the latest end in the trace, not the root span alone, so a missing tail cannot make a run look faster.</li>
+    <li><b>Errors</b> count spans whose status is <code>ERROR</code>. A tool that returned <code>{"ok": false}</code> with a green span is the instrumentation's problem, not the gate's.</li>
+    <li><b>Complete</b> is true only if an <code>invoke_agent</code> root exists.</li>
+    <li><b>Double instrumented</b> is true if two <code>chat</code> spans in the same trace overlap in time.</li>
+  </ul>
+<pre><code>def spans_to_runs(spans):
+    by_trace = {}
+    for span in spans:
+        by_trace.setdefault(span.trace_id, []).append(span)
+
+    runs = []
+    for trace_id, trace_spans in by_trace.items():
+        chats = [s for s in trace_spans if s.operation == "chat"]
+        tools = [s for s in trace_spans if s.operation == "execute_tool"]
+        roots = [s for s in trace_spans if s.operation == "invoke_agent"]
+
+        input_tokens = output_tokens = missing_usage = 0
+        for s in chats:
+            prompt = coerce_int(attr(s.attributes, "input_tokens"))
+            completion = coerce_int(attr(s.attributes, "output_tokens"))
+            if prompt is None and completion is None:
+                missing_usage += 1          # no usage block: do not count as 0
+                continue
+            input_tokens += prompt or 0
+            output_tokens += completion or 0
+
+        tool_chars = largest = 0
+        largest_name = None
+        for s in tools:
+            text = result_text(attr(s.attributes, "tool_result"))
+            tool_chars += len(text)
+            if len(text) > largest:
+                largest, largest_name = len(text), attr(s.attributes, "tool_name") or s.name
+
+        ordered = sorted(chats, key=lambda s: (s.start_ms, s.end_ms))
+        overlap = any(ordered[i + 1].start_ms &lt; ordered[i].end_ms
+                      for i in range(len(ordered) - 1))
+
+        runs.append(RunRecord(
+            trace_id=trace_id,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            chat_spans=len(chats),
+            tool_calls=len(tools),
+            tool_result_chars=tool_chars,
+            largest_tool_result_chars=largest,
+            largest_tool_name=largest_name,
+            duration_ms=round(max(s.end_ms for s in trace_spans)
+                              - min(s.start_ms for s in trace_spans), 1),
+            errors=sum(1 for s in trace_spans if s.status == "ERROR"),
+            complete=bool(roots),
+            double_instrumented=overlap,
+            missing_usage_chat_spans=missing_usage,
+        ))
+    return runs</code></pre>
+  <p>The fixture <code>spans.example.jsonl</code> holds one trace with 3 chat spans and 2 tool spans. Reduced, it gives input tokens 4,400, output tokens 210, tool result chars 339, largest result 293 characters from <code>fetch_product</code>, duration 5,200 ms and no overlap. That fixture exists to prove the reducer's arithmetic; its numbers are made up on purpose so nobody can quote them as a benchmark.</p>
+
+  <h2>4. Budgets, a baseline and a tolerance</h2>
+  <p>Every checked metric gets two comparisons. The first is an absolute budget: a cap that must not be crossed no matter what the baseline says. The second is a regression check against the last green run, with a tolerance percentage, so a small drift passes and a real jump fails. Both are needed: a baseline can ratify a slow build, and an absolute cap alone lets a metric with no cap drift for months.</p>
+<pre><code>{
+  "min_runs": 10,
+  "max_regression_pct": 15,
+  "max_error_rate": 0.0,
+  "max_truncated_runs": 0,
+  "max_input_tokens_p50": 7000,
+  "max_input_tokens_p95": 9000,
+  "max_tool_result_chars_p50": 1500,
+  "max_duration_ms_p95": 22000,
+  "max_cost_usd_p50": 0.014,
+  "prices": {"input_per_mtok": 1.5, "output_per_mtok": 9.0}
+}</code></pre>
+  <p class="src"><code>budgets.json</code>. These thresholds are examples set between the two harness versions so the demo has a pass and a fail. Replace them with numbers from your own green build.</p>
+  <p>The baseline is the summary of the last green run, committed to the repository. It is regenerated only when a change is intended, in the same pull request that changes the prompt or the tool, and the diff of <code>baseline.json</code> shows exactly how much the numbers moved.</p>
+<pre><code>{
+  "note": "Committed from a green run; regenerate only when the change is intended.",
+  "runs": 15,
+  "models": ["gemini-3.5-flash"],
+  "input_tokens_p50": 6385.0,
+  "input_tokens_p95": 7539,
+  "tool_result_chars_p50": 1134.0,
+  "duration_ms_p95": 20593.4,
+  "cost_usd_p50": 0.012299
+}</code></pre>
+  <p class="src"><code>baseline.json</code> for the v2 harness, written by <code>genai_gate.py --write-baseline</code> from the 15 v2 records in <code>results/runs-final.jsonl</code>. Fields trimmed for width.</p>
+  <h3>Why p50 and p95</h3>
+  <p>In the benchmark, median latency moved 4.4% (17,704.9 to 16,927.1 ms) while p95 moved 20.7% (25,966.0 to 20,593.4 ms). The slow tail is where conversation history is longest and the repeated listing costs the most. A mean would have averaged those two stories into one meaningless number.</p>
+  <p>There is a catch worth stating plainly. With 15 runs, the percentile method the benchmark table uses (sort, take index <code>round(p * (n - 1))</code>) makes p95 the second-slowest run. That is a sample of the tail, not a stable quantile. The gate compensates with a 15% tolerance and a minimum of 10 runs; if you need a p95 you can argue about, run more repeats rather than tightening the tolerance on 15 runs.</p>
+  <p>Cost is computed from token counts and a price table pinned in the repository (<code>prices.json</code>, checked 2026-12-18: $1.50 per 1M input tokens, $9.00 per 1M output tokens for <code>gemini-3.5-flash</code>). A cloud invoice arrives late, includes other jobs and changes when a provider cuts prices. Tokens times a pinned price is a reproducible number.</p>
+
+  <h2>5. The gate on the 30 benchmark records</h2>
+  <p>Two commands run the real thing. The v2 records are the baseline, so they pass. The v1 records from the same 30-run file are what a regression looks like.</p>
+<pre><code>python3 genai_gate.py --runs runs-final.jsonl --mode v2 --budgets budgets.json --baseline baseline.json
+python3 genai_gate.py --runs runs-final.jsonl --mode v1 --budgets budgets.json --baseline baseline.json</code></pre>
+  <div class="out">$ python3 genai_gate.py --runs runs-final.jsonl --mode v2 --budgets budgets.json --baseline baseline.json
+gen_ai gate: 15 runs, models=['gemini-3.5-flash']
+  runs                       15
+  p50 input tokens           6,385
+  p95 input tokens           7,539
+  p50 tool result chars      1,134
+  p95 tool result chars      1,189
+  p50 largest tool result    477
+  p95 latency (ms)           20,593.4
+  p50 latency (ms)           16,927.1
+  p50 cost USD               $0.012299
+  error rate                 0
+  truncated runs             0
+  note: largest tool payload: trace 047b49d8d3d0464694c8d84fcea637f2 task=t2 largest=545 chars total=1287 chars tool_calls=5
+
+PASS   (exit 0)</div>
+  <div class="out">$ python3 genai_gate.py --runs runs-final.jsonl --mode v1 --budgets budgets.json --baseline baseline.json
+gen_ai gate: 15 runs, models=['gemini-3.5-flash']
+  runs                       15
+  p50 input tokens           9,835
+  p95 input tokens           10,172
+  p50 tool result chars      4,224
+  p95 tool result chars      4,293
+  p50 largest tool result    3,413
+  p95 latency (ms)           25,966.0
+  p50 latency (ms)           17,704.9
+  p50 cost USD               $0.017204
+  error rate                 0
+  truncated runs             0
+  note: largest tool payload: trace 7319eaf9cbdc4b94a85fc3568ec38250 task=t1 largest=3459 chars total=4293 chars tool_calls=4
+
+FAIL (10 checks):
+  - p50 input tokens 9,835 vs budget 7,000 (+40.5% over budget)
+  - p50 input tokens 9,835 vs baseline 6,385 (+54.0%, tolerance +15%)
+  - p95 input tokens 10,172 vs budget 9,000 (+13.0% over budget)
+  - p95 input tokens 10,172 vs baseline 7,539 (+34.9%, tolerance +15%)
+  - p50 tool result chars 4,224 vs budget 1,500 (+181.6% over budget)
+  - p50 tool result chars 4,224 vs baseline 1,134 (+272.5%, tolerance +15%)
+  - p95 latency ms 25,966.0 vs budget 22,000 (+18.0% over budget)
+  - p95 latency ms 25,966.0 vs baseline 20,593.4 (+26.1%, tolerance +15%)
+  - p50 cost USD $0.017204 vs budget $0.014000 (+22.9% over budget)
+  - p50 cost USD $0.017204 vs baseline $0.012299 (+39.9%, tolerance +15%)
+exit 1</div>
+  <p>The output is the whole report a developer needs: which metric, the actual value, the limit it crossed, and how far. The last note points at the run to open in the trace viewer. In span mode the same line also names the tool, for example <code>tool=fetch_product</code>, because the tool spans carry <code>gen_ai.tool.name</code>; the run records from the benchmark do not store that field, which is why the line above stops at the trace id.</p>
+  <p>Note what the gate does <em>not</em> flag: output tokens barely moved (273 to 272, -0.4%) and are not in the checked list. Gating a metric that is flat noise would fail builds at random. The checked list lives in one table:</p>
+<pre><code>CHECKS = [
+    ("input_tokens_p50",      "p50 input tokens",      "max_input_tokens_p50",      "input_tokens_p50"),
+    ("input_tokens_p95",      "p95 input tokens",      "max_input_tokens_p95",      "input_tokens_p95"),
+    ("tool_result_chars_p50", "p50 tool result chars", "max_tool_result_chars_p50", "tool_result_chars_p50"),
+    ("duration_ms_p95",       "p95 latency ms",        "max_duration_ms_p95",       "duration_ms_p95"),
+    ("cost_usd_p50",          "p50 cost USD",          "max_cost_usd_p50",          "cost_usd_p50"),
+]
+
+for key, label, budget_key, baseline_key in CHECKS:
+    value = summary[key]
+    if budgets.get(budget_key) is not None and value > budgets[budget_key]:
+        over = (value / budgets[budget_key] - 1) * 100
+        failures.append(f"{label} {fmt(key, value)} > budget {fmt(key, budgets[budget_key])} (+{over:.1f}% over budget)")
+    if baseline and baseline.get(baseline_key) is not None:
+        base = baseline[baseline_key]
+        tolerance = 1 + budgets.get("max_regression_pct", 0) / 100
+        if base and value > base * tolerance:
+            delta = (value / base - 1) * 100
+            failures.append(f"{label} {fmt(key, value)} vs baseline {fmt(key, base)} (+{delta:.1f}%, tolerance +{budgets.get('max_regression_pct', 0)}%)")</code></pre>
+  <p>In CI the gate is an ordinary pytest test, so the failure shows up in the same place as every other test result:</p>
+<pre><code># test_genai_budget.py
+import json
+import genai_gate as gate
+
+def test_genai_budget_gate():
+    runs = gate.load_runs("traces/spans.jsonl")
+    budgets = json.load(open("gate/budgets.json"))
+    baseline = json.load(open("gate/baseline.json"))
+    summary, failures, notes = gate.evaluate(runs, budgets, baseline)
+    print(gate.render_summary(summary))
+    for note in notes:
+        print("note:", note)
+    assert not failures, "\n".join(failures)</code></pre>
+  <p>The accompanying <code>test_genai_gate.py</code> has 8 unit tests on top of that: the reducer arithmetic, overlapping chat spans, OTLP decoding with legacy aliases, a missing usage block, the green baseline set, the v1 regression set, stub models, and the minimum-run and model-change guards. All 8 passed in 0.01 s on Python 3.12.</p>
+
+  <h2>6. Guards that keep the gate honest</h2>
+  <p>Most of the value in this gate is in what it refuses to compute. Each guard below exists because without it a broken measurement would pass silently.</p>
+  <ol>
+    <li><b>Double instrumentation.</b> An SDK integration switched on alongside manual spans emits its own <code>chat</code> span for the same model call. The reducer sums tokens over chat spans, so the total would double and the budget would fail for the wrong reason, or pass if the duplicate were not counted. The overlap test is simple and catches it: in a serial agent loop two chat spans never share time. The <code>spans.double-instrumented.jsonl</code> fixture (an auto span nested inside a manual span) fails with <code>double instrumentation suspected: 1 trace(s) have overlapping chat spans</code>.</li>
+    <li><b>Missing usage is not zero.</b> If the endpoint returns no usage block, a chat span has no token attributes. Counting it as 0 would make the token budget pass. The run records <code>missing_usage_chat_spans</code> and the gate fails: <code>token usage missing on 1 chat span(s); token budgets would be checked against 0</code>.</li>
+    <li><b>Sampling and incomplete traces.</b> If traces are sampled below 100%, a trace file is not the set of runs: totals shrink and run counts are wrong. A trace without its <code>invoke_agent</code> root fails as incomplete. Run the gate on a dedicated export with sampling at 1.0; keep production sampling as a separate setting.</li>
+    <li><b>Model change.</b> The baseline stores the model names. If the run uses a different model, the gate fails before comparing numbers, because a token or latency delta across two models is not a regression of your code.</li>
+    <li><b>Stub models.</b> The bench fixture model produces synthetic token numbers. Any record whose model starts with <code>stub</code> fails the gate, so a fixture run can never become a baseline.</li>
+    <li><b>Truncated runs.</b> In the benchmark, thinking tokens counted against <code>max_tokens</code> and the default 900 ended most runs with <code>finish_reason: length</code> until it was raised to 4096. A run that stops early looks cheaper and faster. Runs whose last chat span finishes with <code>length</code> are counted and capped by <code>max_truncated_runs</code>.</li>
+    <li><b>Too few runs.</b> A percentile of 3 runs is not a percentile. <code>min_runs</code> fails the gate below 10 runs in this example; the benchmark has 15 per version.</li>
+  </ol>
+
+  <h2>7. What I would not gate on</h2>
+  <ul>
+    <li><b>Answer quality.</b> Whether the script is good needs a rubric or a judge model, and a flaky judge in a blocking gate trains people to ignore it. Keep evals separate from cost and latency gates.</li>
+    <li><b>A single run's latency.</b> Network and provider variance move one run by thousands of milliseconds. In the benchmark, latency rose on two of five briefs in v2 even while tokens fell on all five. Aggregate, then compare.</li>
+    <li><b>Output tokens.</b> They moved 0.4% across the harness change. A metric with no signal produces random failures.</li>
+    <li><b>Token totals taken from the root span.</b> In some SDK versions the root repeats the sum of its chat children. Read the chat spans and add them up once.</li>
+    <li><b>Dollar spend from a billing export.</b> It lags, mixes jobs and moves with price changes. Use tokens times a pinned price table, and reconcile with the invoice separately.</li>
+  </ul>
+
+  <h2>8. Where it runs</h2>
+  <p>The gate reads files, so it runs wherever the spans are written. Three placements pull their weight:</p>
+  <ul>
+    <li><b>Nightly, after a fixed bench run.</b> Export 10 to 15 traces at 100% sampling, then run <code>genai_gate.py</code> as the last step. A failure opens one issue with the failing block and the trace id to open.</li>
+    <li><b>On pull requests that touch prompts, tools or the harness.</b> Live model calls cost money, so gate the diff path. Reducer unit tests run on every change because they need no model.</li>
+    <li><b>On a release tag, with <code>--write-baseline</code>.</b> Writing the baseline is a deliberate commit, reviewed like any other number change.</li>
+  </ul>
+  <p>Nothing in the gate needs a hosted observability account. The same spans still go to the backend for people to browse; the gate only needs the exported file, which makes it reproducible on a laptop with the repository's fixtures.</p>
+
+  <h2>9. Limits</h2>
+  <ul>
+    <li><b>Budgets are examples.</b> The thresholds in <code>budgets.json</code> were picked to sit between v1 and v2 for this article. A real cap comes from your own budget and your own green build.</li>
+    <li><b>15 runs per cell.</b> The p95 here is the second-slowest of 15. It is fine for catching a payload change of this size and weak for catching a 5% latency drift.</li>
+    <li><b>One model, five briefs, three repeats.</b> The 30 records are one afternoon with one model and a fixed prompt. They support the payload and token conclusions; they are not a general benchmark of agent harnesses.</li>
+    <li><b>Structural guards are heuristics.</b> The overlap test catches the common double-instrumentation pattern, not every possible one. A tool that lies with a green span still needs its own assertion in code.</li>
+    <li><b>The fixture is synthetic.</b> The span fixtures prove the reducer; only the 30-run records carry measured numbers.</li>
+  </ul>
+
+  <div class="next">
+    <b>Data and code:</b>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent">github.com/Kimchanghee/shorts-packer-agent</a>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/runs-final.jsonl">results/runs-final.jsonl</a>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/results/summary-final.md">results/summary-final.md</a>
+    <a href="https://github.com/Kimchanghee/shorts-packer-agent/blob/main/prices.json">prices.json</a>
+  </div>
+
+  <p style="margin-top:22px"><a href="./">← Back to writing samples</a> · Previous: <a href="llm-agent-tracing-benchmark.html">what 30 traces showed when I cut an LLM agent's tool payload by 73%</a></p>
+
+  <footer>
+    <p>Written by Changhee Kim · 2027-01-01 · <a href="./">Writing samples</a></p>
+  </footer>
+</div>
+</body>
+</html>
