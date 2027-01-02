@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>clip</title>
+<style>body{font-family:sans-serif;margin:0;padding:14px;background:#fff}button{display:block;width:100%;padding:22px;font-size:26px;background:#1d4ed8;color:#fff;border:0;border-radius:12px}pre{margin-top:16px;font-size:26px;white-space:pre-wrap;word-break:break-all;border:3px solid #111;padding:12px;min-height:120px}</style></head>
+<body><button id="b">READ CLIPBOARD</button><pre id="out">-</pre>
+<script>
+document.getElementById('b').addEventListener('click', async () => {
+  try { const t = await navigator.clipboard.readText(); document.getElementById('out').textContent = t; }
+  catch (e) { document.getElementById('out').textContent = 'ERR: ' + e; }
+});
+</script></body></html>
